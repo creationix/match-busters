@@ -68,24 +68,6 @@ test('campaign keeps all 16 existing saved slots across 24 levels and goal types
   assert.deepEqual(errors,[]);
 });
 
-test('offline campaign uses its own shared modules even when an older lab cache was created first',async t=>{
-  const{page,context,errors}=await open(t);
-  await page.evaluate(()=>navigator.serviceWorker.ready);await page.waitForFunction(()=>!!navigator.serviceWorker.controller);
-  await page.evaluate(async()=>{
-    const name='match-busters-v18',own=await caches.open(name),requests=await own.keys();
-    const entries=await Promise.all(requests.map(async req=>[req,await own.match(req)]));
-    const lab=await caches.open('ice-lab-stale');
-    await lab.put('/match-busters/render-2d.js',new Response('throw Error("Old lab renderer must not load")',{headers:{'Content-Type':'text/javascript'}}));
-    await caches.delete(name);const fresh=await caches.open(name);
-    for(const[req,res]of entries)await fresh.put(req,res);
-  });
-  await context.setOffline(true);await page.reload();await page.waitForFunction(()=>window.__mb);
-  await page.evaluate(()=>__mb.startLevel(4));assert.equal(await page.evaluate(()=>__mb.G.iceTotal),6);
-  assert.deepEqual(await page.evaluate(()=>__mb.save.stars),stars);
-  assert.ok(await page.evaluate(async()=>(await caches.keys()).includes('ice-lab-stale')));
-  assert.deepEqual(errors,[]);
-});
-
 test('icy campaign levels require both the original target and thawing, and award progress after a real final thaw',async t=>{
   const{page,errors}=await open(t);
   await page.evaluate(()=>{

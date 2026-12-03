@@ -2,7 +2,7 @@
 
 A classic match-3 puzzle game that runs in the browser, with shiny Three.js graphics and an optional lightweight Canvas 2D renderer.
 
-**Play it:** https://creationix.github.io/match-busters/
+**Play it:** https://match-busters.revision.site/
 
 ## How to play
 
@@ -47,13 +47,13 @@ Fancy and Extreme render ice with a lightweight bevel shader: connected cells sh
 
 ## Ice Lab playtest
 
-The separate [Ice Lab](https://creationix.github.io/match-busters/ice-lab/) keeps its four unlocked experiments and independent progress. It shares the campaign's frost helpers and renderers, so artwork fixes apply in both places. The lab initially inherits graphics and audio preferences without copying campaign stars. First Thaw teaches ordinary thawing, Crossfire offers thin ice for trying combinations, Deep Freeze adds thick ice and spreading every four quiet moves; Prism Storm adds color-bomb chains, spreading every turn without ice damage, and a higher spread limit. Seeker pieces remain a future experiment.
+The separate [Ice Lab](https://match-busters.revision.site/ice-lab/) keeps its four unlocked experiments and independent progress. It shares the campaign's frost helpers and renderers, so artwork fixes apply in both places. The lab initially inherits graphics and audio preferences without copying campaign stars. First Thaw teaches ordinary thawing, Crossfire offers thin ice for trying combinations, Deep Freeze adds thick ice and spreading every four quiet moves; Prism Storm adds color-bomb chains, spreading every turn without ice damage, and a higher spread limit. Seeker pieces remain a future experiment.
 
 ## Running locally
 
 There is no build step. Serve the folder with any static web server and open it. Three.js and its rendering helpers are vendored in `vendor/three-0.160.0/`, so the game makes no CDN requests. Sound and music are synthesised with the Web Audio API.
 
-On HTTPS (or localhost), the service worker caches the game and all rendering modules on the first visit. Once installation finishes, it can be reopened offline.
+The game is hosted on [revision](https://revision.studio), whose service worker keeps a whole version of the game on the device after the first visit, so it can be reopened offline. A new version loads only between levels, never in the middle of one. Old links to the GitHub Pages address forward to the new one and bring saved progress along.
 
 ## Board layouts
 
@@ -79,7 +79,7 @@ Each song has a sixteen-bar arrangement, and transitions fade between tracks. Ch
 
 `vendor/three-0.160.0/` contains files from the official [`three@0.160.0` npm package](https://registry.npmjs.org/three/-/three-0.160.0.tgz): `build/three.module.js`, the six helpers imported by `render-3d.js`, and their transitive imports. The upstream MIT license is included in that directory. The only changes to upstream files replace bare `from 'three'` imports with relative paths to `build/three.module.js`.
 
-All imports resolve directly, without import maps, so loading the engine does not require iOS 16.4 or later. When updating Three.js, copy the complete import graph from one release, rewrite bare `three` imports as relative paths to the vendored core, update the imports in `render-3d.js` and the asset paths in `sw.js`, and bump the service worker's `CACHE` version. Keep the core and helpers on the same release.
+All imports resolve directly, without import maps, so loading the engine does not require iOS 16.4 or later. When updating Three.js, copy the complete import graph from one release, rewrite bare `three` imports as relative paths to the vendored core, and update the imports in `render-3d.js`. Keep the core and helpers on the same release.
 
 ## Tests
 
@@ -91,4 +91,4 @@ npx playwright install chromium
 npm test
 ```
 
-The tests cover local module resolution, offline assets and upgrades, campaign progression and combined objectives, frost growth and contours, swaps and resizing, power-up combinations and refills, frame-rate detection, the graphics offer, mode switching, and saved progress. They also verify that smooth mode works with WebGL disabled and that settled boards are not redrawn. To run against WebKit, install it with `npx playwright install webkit` and run `TEST_BROWSER=webkit npm test`. To use an existing Chromium installation, set `CHROMIUM_PATH` to its executable.
+The tests cover local module resolution, carrying saves over from GitHub Pages, campaign progression and combined objectives, frost growth and contours, swaps and resizing, power-up combinations and refills, frame-rate detection, the graphics offer, mode switching, and saved progress. They also verify that smooth mode works with WebGL disabled and that settled boards are not redrawn. To run against WebKit, install it with `npx playwright install webkit` and run `TEST_BROWSER=webkit npm test`. To use an existing Chromium installation, set `CHROMIUM_PATH` to its executable.

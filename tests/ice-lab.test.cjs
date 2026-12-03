@@ -2,7 +2,6 @@ const assert = require('node:assert/strict');
 const { readFile, stat } = require('node:fs/promises');
 const path = require('node:path');
 const http = require('node:http');
-const vm = require('node:vm');
 const { test, before, after } = require('node:test');
 const { chromium } = require('playwright');
 const root = path.resolve(__dirname, '..');
@@ -118,33 +117,24 @@ test('frost growth counts quiet moves, resets on damage, and preserves thawed ce
   assert.equal(advanceFrost(tight, pieces, blocked, false), null);
 });
 
-test('the lab precaches its complete import graph without sharing the main cache namespace', async () => {
-  const sw = await readFile(path.join(root, 'ice-lab/sw.js'), 'utf8');
-  const scope = { self: { addEventListener() {} } };
-  vm.runInNewContext(sw + '\nglobalThis.assets = ASSETS; globalThis.cacheName = CACHE;', scope);
-  assert.ok(!scope.cacheName.startsWith('match-busters-'));
-  const cached = new Set(scope.assets.map(file => path.resolve(root, 'ice-lab', file))), seen = new Set();
-  for (const file of cached) await stat(file);
+test('the lab resolves its complete import graph locally', async () => {
+  const seen = new Set();
   async function imports(file) {
     const source = await readFile(file, 'utf8');
     for (const [, spec] of source.matchAll(/(?:\bfrom\s*|\bimport\s*\()\s*['"]([^'"]+)['"]/g)) {
       assert.ok(spec.startsWith('.'));
       const target = path.resolve(path.dirname(file), spec);
-      assert.ok(cached.has(target), `Uncached import: ${target}`);
+      await stat(target);
       if (!seen.has(target)) { seen.add(target); await imports(target); }
     }
   }
-  await imports(path.join(root, 'ice-lab/index.html')); assert.equal(seen.size, 24);
+  await imports(path.join(root, 'ice-lab/index.html')); assert.equal(seen.size, 25);
 });
 
-test('a new player thaws the first board through ordinary swaps; saves and offline cache stay isolated', { timeout: 60000 }, async t => {
-  const { context, page, errors } = await open(t);
+test('a new player thaws the first board through ordinary swaps; saves stay isolated', { timeout: 60000 }, async t => {
+  const { page, errors } = await open(t);
   await page.goto(origin + '/'); await page.waitForFunction(() => !!window.__mb);
-  await page.evaluate(() => navigator.serviceWorker.ready);
-  await page.waitForFunction(() => !!navigator.serviceWorker.controller);
-  await page.evaluate(async () => { const old = await caches.open('ice-lab-v6'); await old.put('/ice-lab/index.html', new Response('Old lab')); });
   await ready(page);
-  await page.waitForFunction(() => navigator.serviceWorker.controller && navigator.serviceWorker.controller.scriptURL.endsWith('/ice-lab/sw.js'));
   await page.getByRole('button', { name: 'Play', exact: true }).click();
   assert.equal(await page.locator('.lvBtn:enabled').count(), 4);
   await page.evaluate(() => { let seed = 1001; Math.random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) >>> 0; return seed / 4294967296; }; });
@@ -168,10 +158,7 @@ test('a new player thaws the first board through ordinary swaps; saves and offli
   assert.equal(await page.evaluate(() => __mb.G.ended), true);
   assert.ok(await page.evaluate(() => JSON.parse(localStorage.getItem('matchbusters-ice-lab')).stars[0] > 0));
   assert.equal(await page.evaluate(() => localStorage.getItem('matchbusters')), mainSave);
-  const caches = await page.evaluate(() => window.caches.keys());
-  assert.ok(caches.includes('match-busters-v18') && caches.includes('ice-lab-v10'));
-  assert.ok(!caches.includes('ice-lab-v6'));
-  await context.setOffline(true); await page.reload(); await page.waitForFunction(() => !!window.__mb);
+  await page.reload(); await page.waitForFunction(() => !!window.__mb);
   assert.ok(await page.evaluate(() => __mb.save.stars[0] > 0));
   assert.equal(await page.evaluate(() => localStorage.getItem('matchbusters')), mainSave);
   assert.deepEqual(errors, []);
