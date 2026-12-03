@@ -25,9 +25,8 @@ async function open(t,options={}) {
   const context = await browser.newContext({viewport:{width:390,height:844},hasTouch:true,...options}); t.after(()=>context.close());
   await context.addInitScript(stars=>{
     if(!localStorage.getItem('matchbusters'))localStorage.setItem('matchbusters',JSON.stringify({stars,smooth:true,keep3D:true,sound:false,music:false,boardLayout:'classic'}));
-    if(!localStorage.getItem('matchbusters-ice-lab'))localStorage.setItem('matchbusters-ice-lab',JSON.stringify({stars:[1,2,3,1],smooth:true}));
   },stars);
-  const page = await context.newPage(), errors=[];page.on('pageerror',e=>errors.push(e.message));
+  const page = await context.newPage(), errors=[];page.setDefaultTimeout(60000);page.on('pageerror',e=>errors.push(e.message));
   await page.goto(origin+prefix);await page.waitForFunction(()=>window.__mb);
   return{page,context,errors};
 }
@@ -52,7 +51,7 @@ test('campaign keeps all 16 existing saved slots across 24 levels and goal types
       mb.save.boardLayout=layout;mb.startLevel(level);mb.setPaused(true);
       checks.push({level,layout,type:g.lv.type,rows:g.rows,cols:g.cols,starters:g.grid.flat().filter(p=>p.sp).length,total:g.iceTotal,thick:g.ice.flat().filter(n=>n===2).length,growing:!!g.frost,matches:mb.findMatches().length,moves:!!mb.findMove(),full:g.grid.flat().every(Boolean)});
     }
-    return{checks,stars:mb.save.stars,lab:JSON.parse(localStorage.getItem('matchbusters-ice-lab')).stars};
+    return{checks,stars:mb.save.stars};
   });
   const types=['score','collect','timed','score','collect','timed','collect','score','score','collect','timed','score','collect','timed','collect','score','collect','score','collect','score','collect','score','collect','score'];
   for(const check of result.checks){
@@ -63,7 +62,7 @@ test('campaign keeps all 16 existing saved slots across 24 levels and goal types
     if(check.level===8)assert.equal(check.thick,check.total);
     assert.equal(check.growing,(check.level===12||check.level>=14));
   }
-  assert.deepEqual(result.stars,stars);assert.deepEqual(result.lab,[1,2,3,1]);
+  assert.deepEqual(result.stars,stars);
   await page.reload();await page.waitForFunction(()=>window.__mb);assert.deepEqual(await page.evaluate(()=>__mb.save.stars),stars);
   assert.deepEqual(errors,[]);
 });
@@ -86,7 +85,6 @@ test('icy campaign levels require both the original target and thawing, and awar
   await page.waitForFunction(()=>document.getElementById('scrResult').classList.contains('show'));
   assert.match(await page.locator('#resText').textContent(),/35\/35.*Ice thawed: 6\/6/);
   assert.ok(await page.evaluate(()=>JSON.parse(localStorage.getItem('matchbusters')).stars[4]>0));
-  assert.deepEqual(await page.evaluate(()=>JSON.parse(localStorage.getItem('matchbusters-ice-lab')).stars),[1,2,3,1]);
   const score=await page.evaluate(()=>{
     const m=__mb,g=m.G;m.startLevel(8);g.thawed=g.iceTotal;g.ice.forEach(row=>row.fill(0));g.iceVersion++;m.checkEnd();
     const waitsForScore=!g.ended&&!m.goalMet();g.score=g.lv.goal;m.checkEnd();
@@ -133,7 +131,7 @@ test('campaign frost grows while the collection target is already met, and its H
   assert.deepEqual(errors,[]);
 });
 
-test('campaign frost, both objectives, and growth warnings fit mobile portraits and landscapes in all graphics modes',{timeout:60000},async t=>{
+test('campaign frost, both objectives, and growth warnings fit mobile portraits and landscapes in all graphics modes',{timeout:120000},async t=>{
   for(const[quality,layout,width,height,level]of[['fancy','tall',390,844,8],['extreme','wide',844,390,15]]){
     const{page,errors}=await open(t,{viewport:{width,height}}),shaderErrors=[];
     page.on('console',m=>{if(m.type()==='error'&&/Shader Error|VALIDATE_STATUS|GL_INVALID/i.test(m.text()))shaderErrors.push(m.text())});
@@ -183,13 +181,11 @@ test('new campaigns load random ice even alongside an older cached ice API',asyn
   await page.reload();await page.waitForFunction(()=>window.__mb);
   await page.evaluate(()=>__mb.startLevel(23));assert.equal(await page.evaluate(()=>__mb.G.iceTotal),28);
   assert.equal(await page.evaluate(()=>__mb.G.grid.flat().filter(p=>p.sp).length),0);
-  await page.goto(origin+prefix+'ice-lab/');await page.waitForFunction(()=>window.__mb);
-  await page.evaluate(()=>__mb.startLevel(0));assert.equal(await page.evaluate(()=>__mb.G.iceTotal),6);
   assert.deepEqual(errors,[]);
 });
 
-for(const mode of ['fancy','extreme'])test(`${mode} ice stays visible through board resizing, retries, cracking, thawing, and growth`,{timeout:60000},async t=>{
-  const{page,errors}=await open(t,{viewport:{width:1280,height:850},hasTouch:false});
+for(const mode of ['fancy','extreme'])test(`${mode} ice stays visible through board resizing, retries, cracking, thawing, and growth`,{timeout:120000},async t=>{
+  const{page,errors}=await open(t,{viewport:{width:900,height:600},hasTouch:false});
   await page.evaluate(()=>__mb.show('settings'));
   await page.selectOption('#graphicsMode',mode);
   await page.waitForFunction(mode=>__mb.renderer.quality===mode,mode);

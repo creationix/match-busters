@@ -1,12 +1,12 @@
 // Hosting: the game is served by revision (https://revision.studio). Its service worker keeps one whole
-// version of the game on the device for offline play and fetches new versions. Both the campaign and the
-// Ice Lab share the one worker at the site root. Without revision the registration fails quietly.
+// version of the game on the device for offline play and fetches new versions. Without revision the
+// registration fails quietly.
 navigator.serviceWorker?.register('/_revision/sw.js?skip=tests/', { scope: '/' }).catch(() => {});
 
 // The game used to be served from GitHub Pages. A visit there carries the player's saves over to the new
 // address (localStorage is per-origin) and goes on there.
 const NEW_HOME = 'https://match-busters.revision.site';
-const SAVES = ['matchbusters', 'matchbusters-ice-lab'];
+const SAVES = ['matchbusters'];
 if (location.hostname.endsWith('github.io')) {
   const saves = {};
   for (const key of SAVES) { const value = localStorage.getItem(key); if (value) saves[key] = value; }

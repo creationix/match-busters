@@ -45,10 +45,6 @@ Frozen pieces stay anchored and cannot swap, but their colors still count in mat
 
 Fancy and Extreme render ice with a lightweight bevel shader: connected cells share one rounded outline, including L/T shapes and holes. Thickness blends smoothly into thin or cracked sections, with larger shaded rims and denser frost for double-frozen ice. Damage adds branching cracks. Centers stay clear so piece colors remain readable. Smooth caches the same continuous surface and still stops drawing settled boards. The ice shader needs no scene-copy or transmission pass.
 
-## Ice Lab playtest
-
-The separate [Ice Lab](https://match-busters.revision.site/ice-lab/) keeps its four unlocked experiments and independent progress. It shares the campaign's frost helpers and renderers, so artwork fixes apply in both places. The lab initially inherits graphics and audio preferences without copying campaign stars. First Thaw teaches ordinary thawing, Crossfire offers thin ice for trying combinations, Deep Freeze adds thick ice and spreading every four quiet moves; Prism Storm adds color-bomb chains, spreading every turn without ice damage, and a higher spread limit. Seeker pieces remain a future experiment.
-
 ## Running locally
 
 There is no build step. Serve the folder with any static web server and open it. Three.js and its rendering helpers are vendored in `vendor/three-0.160.0/`, so the game makes no CDN requests. Sound and music are synthesised with the Web Audio API.

@@ -70,6 +70,8 @@ async function newPage(t, options = {}) {
   // A fresh visit must work with every third-party host blocked.
   await context.route('**/*', route => new URL(route.request().url()).origin === origin ? route.continue() : route.abort());
   const page = await context.newPage();
+  // Software WebGL on a loaded machine can be several times slower than usual.
+  page.setDefaultTimeout(60000);
   page.on('pageerror', err => errors.push(err.message));
   return { context, page, external, errors };
 }
@@ -105,7 +107,7 @@ async function makeBoardMove(page, drag = false) {
   assert.equal(await page.evaluate(() => __mb.G.moves), before.moves - 1);
 }
 
-test('cold load and a match work under a subpath, without revision', { timeout: 60000 }, async t => {
+test('cold load and a match work under a subpath, without revision', { timeout: 120000 }, async t => {
   const { page, external, errors } = await newPage(t);
   await page.goto(origin + prefix);
   await play(page);
@@ -114,16 +116,15 @@ test('cold load and a match work under a subpath, without revision', { timeout: 
   assert.equal(await page.locator('#loadErr').isVisible(), false);
 });
 
-test('saves carried over from GitHub Pages are taken in, without overwriting newer progress', { timeout: 60000 }, async t => {
+test('saves carried over from GitHub Pages are taken in, without overwriting newer progress', { timeout: 120000 }, async t => {
   const context = await browser.newContext();
   t.after(() => context.close());
   const page = await context.newPage(), errors = [];
   page.on('pageerror', err => errors.push(err.message));
-  const saves = { matchbusters: JSON.stringify({ stars: [3, 2] }), 'matchbusters-ice-lab': JSON.stringify({ stars: [1] }) };
+  const saves = { matchbusters: JSON.stringify({ stars: [3, 2] }) };
   await page.goto(origin + prefix + '#saves=' + encodeURIComponent(JSON.stringify(saves)));
   await page.waitForFunction(() => !!window.__mb);
   assert.deepEqual(await page.evaluate(() => __mb.save.stars.slice(0, 2)), [3, 2]);
-  assert.equal(await page.evaluate(() => localStorage.getItem('matchbusters-ice-lab')), saves['matchbusters-ice-lab']);
   assert.equal(await page.evaluate(() => location.hash), '');
   await page.goto(origin + prefix + '#saves=' + encodeURIComponent(JSON.stringify({ matchbusters: '{"stars":[1]}' })));
   await page.reload(); await page.waitForFunction(() => !!window.__mb);
@@ -131,7 +132,7 @@ test('saves carried over from GitHub Pages are taken in, without overwriting new
   assert.deepEqual(errors, []);
 });
 
-test('level types select distinct music playlists and music toggles preserve sound settings', { timeout: 60000 }, async t => {
+test('level types select distinct music playlists and music toggles preserve sound settings', { timeout: 120000 }, async t => {
   const { page, errors } = await newPage(t);
   await page.goto(origin + prefix);
   await page.waitForFunction(() => !!window.__mb);
@@ -162,7 +163,7 @@ test('level types select distinct music playlists and music toggles preserve sou
   assert.deepEqual(errors, []);
 });
 
-test('all nine songs render audible, unclipped audio through real Web Audio nodes', { timeout: 60000 }, async t => {
+test('all nine songs render audible, unclipped audio through real Web Audio nodes', { timeout: 120000 }, async t => {
   const { page, errors } = await newPage(t);
   await page.goto(origin + prefix);
   const results = await page.evaluate(async () => {
@@ -195,7 +196,7 @@ test('all nine songs render audible, unclipped audio through real Web Audio node
   t.diagnostic(JSON.stringify(results));
 });
 
-test('music follows pause, resume, and tab visibility without changing the Music preference', { timeout: 60000 }, async t => {
+test('music follows pause, resume, and tab visibility without changing the Music preference', { timeout: 120000 }, async t => {
   const { page, errors } = await newPage(t);
   await page.goto(origin + prefix);
   await play(page);
@@ -225,7 +226,7 @@ test('music follows pause, resume, and tab visibility without changing the Music
   assert.deepEqual(errors, []);
 });
 
-test('smooth graphics use cached 2D sprites with no WebGL or 3D imports', { timeout: 60000 }, async t => {
+test('smooth graphics use cached 2D sprites with no WebGL or 3D imports', { timeout: 120000 }, async t => {
   const { page, errors } = await newPage(t, { viewport: { width: 768, height: 1024 }, deviceScaleFactor: 2, serviceWorkers: 'block' });
   await page.addInitScript(() => {
     window.webglAttempts = 0;
@@ -256,7 +257,7 @@ test('smooth graphics use cached 2D sprites with no WebGL or 3D imports', { time
   assert.deepEqual(errors, []);
 });
 
-test('2D and 3D modes switch, persist, and preserve progress and controls', { timeout: 60000 }, async t => {
+test('2D and 3D modes switch, persist, and preserve progress and controls', { timeout: 120000 }, async t => {
   const { page, errors } = await newPage(t, { viewport: { width: 390, height: 844 }, deviceScaleFactor: 2 });
   await page.addInitScript(() => {
     const save = JSON.parse(localStorage.getItem('matchbusters') || '{}');
@@ -289,7 +290,7 @@ test('2D and 3D modes switch, persist, and preserve progress and controls', { ti
   assert.deepEqual(errors, []);
 });
 
-test('2D power-ups, chained blasts, refills, and collection goals render without WebGL', { timeout: 60000 }, async t => {
+test('2D power-ups, chained blasts, refills, and collection goals render without WebGL', { timeout: 120000 }, async t => {
   const { page, errors } = await newPage(t);
   await page.goto(origin + prefix);
   await page.waitForFunction(() => !!window.__mb);
@@ -347,14 +348,15 @@ test('frame-rate detection ignores startup and brief stalls, and detects sustain
   assert.equal(feed(1500, 12), true); // Even devices below one FPS must get the offer.
 });
 
-test('3D is the default; slow play pauses for a choice and remembers either choice', { timeout: 60000 }, async t => {
+test('3D is the default; slow play pauses for a choice and remembers either choice', { timeout: 120000 }, async t => {
   const { page, errors } = await newPage(t, { smooth: null, viewport: { width: 320, height: 640 }, hasTouch: false });
   await page.addInitScript(() => {
     if (!localStorage.getItem('matchbusters')) localStorage.setItem('matchbusters', JSON.stringify({ sound: false, music: true }));
-    // Feed slow frame timestamps without depending on the test host's GPU speed.
+    // Feed slow frame timestamps without depending on the test host's GPU speed. Half-second steps let
+    // the detector see its 13 seconds of slow play in about 26 frames, which software WebGL renders quickly.
     const raf = window.requestAnimationFrame;
     let timestamp = performance.now();
-    window.requestAnimationFrame = callback => raf.call(window, () => { timestamp += 100; callback(timestamp); });
+    window.requestAnimationFrame = callback => raf.call(window, () => { timestamp += 500; callback(timestamp); });
   });
   await page.goto(origin + prefix);
   await page.waitForFunction(() => !!window.__mb);
@@ -388,7 +390,7 @@ test('3D is the default; slow play pauses for a choice and remembers either choi
   assert.deepEqual(errors, []);
 });
 
-test('unavailable WebGL falls back to the playable 2D renderer', { timeout: 60000 }, async t => {
+test('unavailable WebGL falls back to the playable 2D renderer', { timeout: 120000 }, async t => {
   const { page, errors } = await newPage(t, { smooth: false });
   await page.addInitScript(() => {
     const original = HTMLCanvasElement.prototype.getContext;
@@ -403,7 +405,7 @@ test('unavailable WebGL falls back to the playable 2D renderer', { timeout: 6000
   assert.deepEqual(errors, []);
 });
 
-test('slow Extreme offers Fancy first, and only offers Smooth after a fresh check in Fancy', { timeout: 60000 }, async t => {
+test('slow Extreme offers Fancy first, and only offers Smooth after a fresh check in Fancy', { timeout: 120000 }, async t => {
   const { page, errors } = await newPage(t, { smooth: false, viewport: { width: 320, height: 640 } });
   await page.addInitScript(() => {
     const save = JSON.parse(localStorage.getItem('matchbusters') || '{}');
@@ -412,13 +414,13 @@ test('slow Extreme offers Fancy first, and only offers Smooth after a fresh chec
     let timestamp = performance.now();
     window.testFocused = true; window.testFrames = 0;
     document.hasFocus = () => window.testFocused;
-    window.requestAnimationFrame = callback => raf.call(window, () => { timestamp += 100; window.testFrames++; callback(timestamp); });
+    window.requestAnimationFrame = callback => raf.call(window, () => { timestamp += 500; window.testFrames++; callback(timestamp); });
   });
   await page.goto(origin + prefix);
   await page.waitForFunction(() => !!window.__mb);
   await page.evaluate(() => { window.testFocused = false; __mb.startLevel(0); });
   const unfocusedStart = await page.evaluate(() => window.testFrames);
-  await page.waitForFunction(start => window.testFrames > start + 180, unfocusedStart);
+  await page.waitForFunction(start => window.testFrames > start + 40, unfocusedStart);
   assert.equal(await page.getByRole('dialog', { name: 'Prefer smoother play?' }).isVisible(), false);
   await page.evaluate(() => { window.testFocused = true; __mb.startLevel(2); });
   await page.getByRole('button', { name: 'Use Fancy graphics', exact: true }).waitFor({ state: 'visible' });
@@ -440,7 +442,7 @@ test('slow Extreme offers Fancy first, and only offers Smooth after a fresh chec
   assert.deepEqual(errors, []);
 });
 
-test('Extreme graphics render, persist, and switch back to the original Fancy mode', { timeout: 60000 }, async t => {
+test('Extreme graphics render, persist, and switch back to the original Fancy mode', { timeout: 120000 }, async t => {
   const { page, errors } = await newPage(t, { viewport: { width: 360, height: 740 } });
   const shaderErrors = [];
   page.on('console', msg => {
@@ -476,7 +478,7 @@ test('Extreme graphics render, persist, and switch back to the original Fancy mo
   assert.deepEqual(errors, []);
 });
 
-test('auto-fit fills phone, tablet, and laptop screens with larger square-tile boards', { timeout: 60000 }, async t => {
+test('auto-fit fills phone, tablet, and laptop screens with larger square-tile boards', { timeout: 120000 }, async t => {
   for (const [name, width, height] of [['phone portrait', 390, 844], ['phone landscape', 844, 390], ['tablet portrait', 768, 1024], ['laptop', 1366, 768]]) {
     await t.test(name, async t => {
       const { page, errors } = await newPage(t, { layout: null, viewport: { width, height } });
@@ -503,7 +505,7 @@ test('auto-fit fills phone, tablet, and laptop screens with larger square-tile b
   }
 });
 
-test('rotating preserves an active board, and retrying auto-fits the new orientation', { timeout: 60000 }, async t => {
+test('rotating preserves an active board, and retrying auto-fits the new orientation', { timeout: 120000 }, async t => {
   const { page, errors } = await newPage(t, { layout: 'auto' });
   await page.goto(origin + prefix); await page.waitForFunction(() => !!window.__mb);
   await page.getByRole('button', { name: 'Play', exact: true }).click(); await page.locator('.lvBtn').first().click();
@@ -511,6 +513,8 @@ test('rotating preserves an active board, and retrying auto-fits the new orienta
   await makeBoardMove(page);
   const before = await page.evaluate(() => ({ rows: __mb.G.rows, cols: __mb.G.cols, grid: __mb.G.grid.map(row => row.map(p => p.t)), score: __mb.G.score }));
   await page.setViewportSize({ width: 844, height: 390 });
+  // The page handles its resize event after setViewportSize returns: wait for the board to fit the new screen.
+  await page.waitForFunction(() => document.getElementById('board').getBoundingClientRect().bottom <= innerHeight);
   assert.deepEqual(await page.evaluate(() => ({ rows: __mb.G.rows, cols: __mb.G.cols, grid: __mb.G.grid.map(row => row.map(p => p.t)), score: __mb.G.score })), before);
   await makeBoardMove(page, true);
   await page.locator('#pauseBtn').click(); await page.getByRole('button', { name: 'Restart', exact: true }).click();
@@ -519,7 +523,7 @@ test('rotating preserves an active board, and retrying auto-fits the new orienta
   assert.deepEqual(errors, []);
 });
 
-test('rectangular boards clear full edge rows and columns, forge specials, and refill correctly', { timeout: 60000 }, async t => {
+test('rectangular boards clear full edge rows and columns, forge specials, and refill correctly', { timeout: 120000 }, async t => {
   const { page, errors } = await newPage(t);
   await page.goto(origin + prefix); await page.waitForFunction(() => !!window.__mb);
   for (const layout of ['tall', 'wide']) {
@@ -557,7 +561,7 @@ test('rectangular boards clear full edge rows and columns, forge specials, and r
   assert.deepEqual(errors, []);
 });
 
-test('Tall and Wide preferences persist, and both 3D modes fit and hit-test rectangular edges', { timeout: 60000 }, async t => {
+test('Tall and Wide preferences persist, and both 3D modes fit and hit-test rectangular edges', { timeout: 120000 }, async t => {
   for (const [layout, quality, width, height, rows, cols] of [['tall', 'fancy', 390, 844, 12, 8], ['wide', 'extreme', 844, 390, 8, 12]]) {
     await t.test(`${quality} ${layout}`, async t => {
       const { page, errors } = await newPage(t, { viewport: { width, height } });

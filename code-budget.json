@@ -1,0 +1,17 @@
+{
+  "include": [
+    "index.html",
+    "update.js",
+    "board-layout.js",
+    "frame-rate.js",
+    "ice-layout.js",
+    "ice.js",
+    "levels.js",
+    "music.js",
+    "render-2d.js",
+    "render-3d.js"
+  ],
+  "exclude": [],
+  "tokens": 29964,
+  "decisions": 844
+}

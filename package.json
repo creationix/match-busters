@@ -3,7 +3,7 @@
   "private": true,
   "type": "module",
   "scripts": {
-    "test": "node --test tests/*.test.cjs"
+    "test": "node code-budget.mjs && node --test --test-concurrency=1 tests/*.test.cjs"
   },
   "devDependencies": {
     "playwright": "1.62.1"

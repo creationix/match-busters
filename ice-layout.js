@@ -13,12 +13,10 @@ export function openAreaConnected(ice) {
 }
 
 // Ice is rolled with each board; power-ups must be earned from matches.
-// Legacy numeric designs keep the lab's four difficulty bands without fixed maps.
-export function createIcePlan(rows, cols, design = 0, random = Math.random) {
-  const lab = [{ tiles:6, thick:0 },{ tiles:8, thick:0 },{ tiles:12, thick:1 },{ tiles:16, thick:0.5 }];
-  const config = Number.isInteger(design) ? lab[design] : design;
+// The amount of ice scales with the board's area, from its design for an 8×8 board.
+export function createIcePlan(rows, cols, config, random = Math.random) {
   const ice = Array.from({ length:rows }, () => Array(cols).fill(0));
-  const area = (rows-2)*(cols-2), scale = Number.isInteger(design) ? 1 : rows*cols/64;
+  const area = (rows-2)*(cols-2), scale = rows*cols/64;
   const target = Math.max(0,Math.min(Math.floor(area*0.8),Math.round(config.tiles*scale)));
   const shuffle = array => {
     for (let i=array.length-1;i>0;i--) { const j=Math.floor(random()*(i+1)); [array[i],array[j]]=[array[j],array[i]]; }

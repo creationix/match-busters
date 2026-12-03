@@ -95,8 +95,8 @@ Each is one page of Markdown. Read it before the work it's about, not all of the
 
 - **Hosting:** served by revision at https://match-busters.revision.site (deploy: `git push revision main`). It used to be on GitHub
   Pages; `update.js` sends visits to `creationix.github.io/match-busters/` over to revision, carrying the localStorage saves
-  (`matchbusters`, `matchbusters-ice-lab`) in the URL hash, and takes them in at the other end without overwriting existing progress.
-- **Updates:** both pages (`/` and `/ice-lab/`) say `<meta name="app-update" content="manual">` and share one revision service worker
+  (`matchbusters`) in the URL hash, and takes them in at the other end without overwriting existing progress.
+- **Updates:** the page says `<meta name="app-update" content="manual">` and registers revision's service worker
   at scope `/`. `updateWhenIdle` in `update.js` is called every frame and reloads only when no level is under way (paused counts as
   under way) and no result screen is shown.
 - **Zoom:** like a native app. It's a game, so the browser never zooms it.
